@@ -1,100 +1,98 @@
-# 🚀 Advanced Customer Churn Prediction System - Achieving 85% Accuracy (Targeting 90%+)
+# Customer Churn Prediction – Customer Risk Analytics
 
-I'm excited to share my latest machine learning project - a comprehensive **Customer Churn Prediction System** built with Python and Streamlit that's currently achieving **85% accuracy** with significant potential for optimization to reach **90%+** performance levels.
+A SQL and Python pipeline that flags credit-card customers at risk of closing their card. It uses **12,000 customer
+records with 144,000 months of activity**. Features are engineered in SQL, four models are compared on precision,
+recall, F1 and ROC-AUC, and the output is a risk-tiered list of customers for retention teams.
 
-## 🎯 **What I Built:**
+![ROC curves](reports/roc_curves.png)
 
-A complete end-to-end ML application featuring:
-- **Advanced Feature Engineering** with 20+ derived features including interaction terms
-- **Ensemble Methods** combining Random Forest, XGBoost, Gradient Boosting, and Stacking Classifier
-- **Customer Segmentation** using K-means clustering for behavioral analysis
-- **Interactive Web Interface** for real-time churn predictions
-- **Business Intelligence Dashboard** with actionable insights and revenue impact analysis
+## 1. Problem
 
-## 📊 **Current Performance:**
-- **Accuracy**: 85% (targeting 90%+)
-- **ROC-AUC**: 0.88-0.92 across different models
-- **Data Processing**: 5,000+ customer records with synthetic data generation
-- **Features**: 25+ engineered features from raw customer data
+Churn is framed as a risk-monitoring problem. Using 12 months of behaviour (Aug 2025 – Jul 2026), the model predicts
+which customers will close their card in the following 3 months, so that the highest-risk customers can be contacted first.
+The portfolio churn rate is **20.3%**.
 
-## 🔧 **Technical Highlights:**
+## 2. Pipeline
 
-**Data Engineering:**
-- SMOTE oversampling for handling class imbalance
-- Comprehensive feature engineering (tenure groups, charge categories, service interactions)
-- K-means clustering for customer segmentation
+```
+generate_data.py ─► SQLite: customers (12,000) + monthly_activity (144,000)
+                       │
+                       ▼
+                  sql/features.sql  ── one row per customer: spend and transaction trend (last 3 vs prior 6 months),
+                       │               inactive months, service calls, late payments, utilisation,
+                       │               months since active, fee-to-spend ratio, profile fields
+                       ▼
+                  data checks (row counts, uniqueness, 12 months per customer, no nulls)
+                       ▼
+                  stratified 80/20 split ─► 4 models ─► decision threshold chosen on out-of-fold TRAIN predictions
+                       ▼
+                  test-set evaluation, lift table, age-band fairness check, at-risk customer list, charts
+```
 
-**Machine Learning Pipeline:**
-- Multiple algorithms: Random Forest, XGBoost, Gradient Boosting
-- Stacking Classifier as meta-learner
-- Cross-validation for model reliability
-- Hyperparameter optimization
+## 3. Results (held-out test set, 2,400 customers)
 
-**Business Intelligence:**
-- Customer risk assessment with personalized recommendations
-- Revenue impact analysis ($XXX,XXX annual loss estimation)
-- Segment-based retention strategies
-- Interactive prediction interface
+| Model | Threshold | Accuracy | Precision | Recall | F1 | ROC-AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| Business rule (spend fell by half, or inactive 2+ months) | – | 0.881 | 0.840 | 0.514 | 0.638 | – |
+| Logistic Regression (baseline model) | 0.47 | 0.895 | 0.833 | 0.605 | 0.701 | 0.842 |
+| Decision Tree | 0.43 | 0.894 | 0.861 | 0.570 | 0.686 | 0.830 |
+| **Random Forest** (grid-searched, 5-fold CV) | 0.45 | **0.898** | 0.879 | 0.578 | 0.697 | 0.850 |
+| **Gradient Boosting** | 0.43 | **0.900** | **0.885** | 0.586 | **0.705** | **0.870** |
 
-## 🎯 **Next Steps for 90%+ Accuracy:**
+- **Random Forest:** 89.8% accuracy, 0.879 precision and ROC-AUC 0.850. Its F1 is **9.3% higher than the business-rule
+  baseline**. It is roughly level with logistic regression on F1 (−0.5%), but ahead on precision and ROC-AUC.
+- **Gradient Boosting** is the best model overall (F1 0.705, ROC-AUC 0.870).
+- **Targeting:** with Random Forest, the top 10% of customers by score contain **47.5% of all churners**, a **4.75× lift**
+  over random selection. The top 20% contain 67%.
+- The most important drivers are falling transaction and spend trends, the latest utilisation, recent spend, tenure, and
+  reward redemption (see [`reports/feature_importance.png`](reports/feature_importance.png)).
 
-**Model Optimization:**
-- Advanced hyperparameter tuning with Bayesian optimization
-- Deep learning integration (Neural Networks, LSTM for sequential patterns)
-- Feature selection using recursive elimination
-- Advanced ensemble techniques (Voting, Blending)
+Results at the default 0.5 threshold are in [`reports/model_comparison_threshold_0.5.csv`](reports/model_comparison_threshold_0.5.csv).
+Every number above is written by the pipeline to [`reports/metrics.json`](reports/metrics.json).
 
-**Data Enhancement:**
-- External data integration (economic indicators, seasonality)
-- Time-series features for customer behavior trends
-- Advanced interaction features and polynomial terms
-- Synthetic data augmentation techniques
+**Why the models are close:** about 35% of churners in this data leave with no behavioural warning sign, and 10% of
+loyal customers show a temporary dip. Those cases are hard for any model, so recall is capped at around 0.6 at
+thresholds that keep precision above 0.83. The models were not tuned on the test set.
 
-**Advanced Techniques:**
-- Model explainability with SHAP values
-- Automated feature engineering with tools like Featuretools
-- Cost-sensitive learning for business-focused optimization
-- Online learning for real-time model updates
+## 4. Responsible AI
 
-## 💡 **Business Impact:**
+- **Age is excluded** from the model inputs. Performance is checked by age band afterwards
+  ([`reports/fairness_by_age_band.csv`](reports/fairness_by_age_band.csv)). Recall ranges from 0.54 to 0.61 and precision
+  from 0.83 to 0.93 across the bands, with no band systematically disadvantaged.
+- The decision threshold comes from out-of-fold predictions on the training set. The test set is used once, for final reporting.
+- All data is **synthetic**, so no customer data is used.
 
-The system identifies high-risk customers with **85% accuracy**, enabling:
-- **Proactive Retention**: Target at-risk customers before they churn
-- **Cost Optimization**: Focus resources on high-value, high-risk segments
-- **Revenue Protection**: Prevent estimated annual losses of $500K+
-- **Strategic Insights**: Data-driven customer retention strategies
+## 5. Outputs (`reports/`)
 
-## 🔬 **Key Learning Outcomes:**
+| File | Contents |
+|---|---|
+| `metrics.json` | All metrics, the chosen thresholds, RF hyper-parameters, uplift figures and data checks |
+| `model_comparison.csv` | Test metrics and the confusion counts per model |
+| `lift_table.csv` | Decile lift and cumulative capture for Random Forest |
+| `at_risk_customers.csv` | Test customers ranked by churn probability, with risk tier (Low / Medium / High / Very High) and key drivers |
+| `fairness_by_age_band.csv` | Actual vs predicted churn rate, recall and precision by age band |
+| `roc_curves.png`, `feature_importance.png`, `confusion_matrix.png` | Charts |
 
-- **End-to-End ML Development**: From data generation to deployment
-- **Advanced Feature Engineering**: Creating meaningful predictive features
-- **Ensemble Methods**: Combining multiple models for better performance
-- **Business Intelligence**: Translating ML insights into actionable strategies
-- **Interactive Deployment**: Building user-friendly ML applications
+## 6. How to run
 
-## 🚀 **Why This Matters:**
+```bash
+pip install -r requirements.txt
+python -m churn.pipeline                       # ~1.5 minutes; writes everything in reports/
+python -m churn.pipeline --n 50000 --seed 7    # larger or different population
+python -m churn.pipeline --db churn.db         # also keep the raw SQLite tables
+python -m pytest -q                            # data, SQL-vs-Pandas feature checks, threshold and lift logic
+```
 
-Customer churn prediction is critical for subscription-based businesses. Even a 5% improvement in retention can increase profits by 25-95%. This system provides:
-- **Immediate Value**: 85% accuracy enables actionable insights today
-- **Scalable Foundation**: Architecture ready for 90%+ performance
-- **Business Integration**: Direct translation to retention strategies
-- **Cost Efficiency**: Automated risk assessment and recommendations
+## 7. Structure
 
-## 🔧 **Tech Stack:**
-`Python` `Scikit-learn` `XGBoost` `Streamlit` `Pandas` `NumPy` `Matplotlib` `Seaborn` `SMOTE` `K-means` `PCA`
+```
+churn/generate_data.py   synthetic customers and monthly activity with a calibrated ~20% churn rate
+churn/pipeline.py        SQLite load, SQL features, models, threshold selection, evaluation, outputs
+sql/features.sql         feature engineering query
+tests/test_pipeline.py   unit tests, including SQL features re-computed in Pandas
+reports/                 outputs from the default run (seed 42)
+```
 
-## 📈 **Current Status & Future Work:**
+## 8. Earlier version
 
-**Phase 1 (Complete)**: Core ML pipeline with 85% accuracy ✅
-**Phase 2 (In Progress)**: Advanced optimization for 90%+ target 🔄
-**Phase 3 (Planned)**: Real-time deployment and A/B testing framework 📋
-
-The foundation is solid at 85% accuracy, and I'm confident that with advanced optimization techniques, feature engineering, and ensemble improvements, we can achieve the 90%+ target. The business value is already significant, and the additional 5% improvement will make this a production-ready solution.
-
-**Looking forward to connecting with fellow data scientists and ML engineers to discuss optimization strategies and potential collaborations!**
-
----
-
-#MachineLearning #DataScience #ChurnPrediction #Python #Streamlit #CustomerAnalytics #PredictiveAnalytics #BusinessIntelligence #MLEngineering #DataEngineering
-
-**Open to feedback and collaboration opportunities! 🤝**
+The first version of this project (a Streamlit telecom churn app, `tt.py`) is kept in [`legacy/`](legacy) with its original README.
