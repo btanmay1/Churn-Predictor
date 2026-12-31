@@ -6,25 +6,13 @@
 
 ## Why it is useful
 
-```mermaid
-pie showData
-    title Where the leaving customers are, by model score
-    "Top 10% of customers" : 47.5
-    "Everyone else" : 52.5
-```
+<p align="center"><img src="docs/diagrams/why-it-is-useful.png" alt="Why it is useful: " width="743"></p>
 
 Calling only the **top 10%** reaches **47.5% of all customers who leave**. That is 4.75 times better than calling at random.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[12,000 customers<br/>144,000 months] --> B[Features<br/>in SQL]
-    B --> C[Train 4 models]
-    C --> D[Pick cut-off on<br/>training data only]
-    D --> E[Test on 2,400<br/>unseen customers]
-    E --> F[Ranked list of<br/>customers at risk]
-```
+<p align="center"><img src="docs/diagrams/how-it-works.png" alt="How it works: 12,000 customers 144,000 months, Features in SQL, Train 4 models, Pick cut-off on training data only, Test on 2,400 unseen customers, Ranked list of customers at risk" width="784"></p>
 
 ## Which model won
 
